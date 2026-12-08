@@ -148,10 +148,6 @@ td { color: var(--dim); }
 pre { background: #0b0f12; border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; overflow-x: auto; margin: 0 0 16px; color: #cfeee9; }
 pre .c { color: var(--faint); }
 
-.tested { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.tested div { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
-.tested b { display: block; }
-.tested span { color: var(--dim); font-size: 14px; }
 .ok { color: var(--on); } .todo { color: var(--orange); } .no { color: var(--bad); }
 
 footer { padding: 36px 0 48px; color: var(--faint); font-size: 14px; text-align: center; }
@@ -166,12 +162,13 @@ footer img { width: 28px; vertical-align: middle; margin-right: 6px; border-radi
     <h1>SliceTCI</h1>
     <p class="tag">One connection instead of CAT + DAX.</p>
     <p class="sub">A TCI server for FlexRadio on Windows. Point WSJT-X, JTDX or any TCI client at a localhost port and it controls a slice and gets its audio straight from the radio over the network. No serial ports, no virtual audio cables, and no SmartSDR DAX.</p>
-    <span class="pill">Version 0.6 · formerly FlexTCI · open source</span>
+    <span class="pill">Version 0.7 · formerly FlexTCI · open source</span>
     <div class="btns">
       <a class="btn go" href="https://github.com/va3mw/SliceTCI/releases/latest">⬇ Download for Windows</a>
       <a class="btn" href="#setup">WSJT-X setup</a>
       <a class="btn" href="https://github.com/va3mw/SliceTCI#readme">Full instructions</a>
       <a class="btn" href="https://github.com/va3mw/SliceTCI">View on GitHub</a>
+      <a class="btn" href="#help">Report a problem</a>
     </div>
     <div class="meta">Windows 10/11 · one .exe, no installer · needs SmartSDR running · one TCI port per slice, 2–8 slices by radio model · free, MIT licensed<br>Not a product of FlexRadio Systems</div>
     <div class="shot">
@@ -288,15 +285,12 @@ footer img { width: 28px; vertical-align: middle; margin-right: 6px; border-radi
   </div>
 </section>
 
-<section class="alt">
+<section class="alt" id="help">
   <div class="wrap">
-    <h2>Tested so far</h2>
-    <p class="lead">Here's where it stands.</p>
-    <div class="tested">
-      <div><b class="ok">Working</b><span>FLEX-6600M with WSJT-X 3.0 and JTDX, each on its own port and slice. AU-520 on SmartSDR v4.3.16 with WSJT-X improved 3.0.2.</span></div>
-      <div><b class="todo">Still to check</b><span>MSHV and Log4OM, and the TX level that gives full rated power.</span></div>
-      <div><b class="no">Not yet</b><span>Split (VFO B as TX), CW macros, meters, IQ and SmartLink. A slice that isn't the TX slice doesn't follow a band change made outside SliceTCI.</span></div>
-    </div>
+    <h2>Having a problem?</h2>
+    <p class="lead">Please open an issue on GitHub (a free account is needed): <a href="https://github.com/va3mw/SliceTCI/issues">https://github.com/va3mw/SliceTCI/issues</a></p>
+    <p class="lead">Include your radio model, SmartSDR version, SliceTCI version, the program you use (WSJT-X, JTDX ...) and what happened. A log helps a lot: tick <b>Capture TCI/API traffic</b>, repeat the problem, then use the Log window's <b>Folder</b> button to find the file. Issues are public, so check the log before attaching it.</p>
+    <div class="btns" style="justify-content: flex-start"><a class="btn go" href="https://github.com/va3mw/SliceTCI/issues/new">Open an issue</a></div>
   </div>
 </section>
 
