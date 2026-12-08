@@ -1,8 +1,10 @@
-Test build for issues #4, #5 and #6. Not a normal release.
+Test build. Not a normal release, so the in-app updater will not offer it.
 
-Run the downloaded exe directly. Quit your normal SliceTCI first (they share settings).
+Quit your normal SliceTCI first (they share settings), then run the downloaded exe directly. Do not use **Install to Program Files**. The window title should read SliceTCI 0.6.9.1. Windows may warn about an unknown publisher.
 
-**#4 TX level.** A new **Format** box under TX Audio picks how audio is sent to the radio. Into a dummy load, send the same steady tone at the same SmartSDR level meter reading three ways and note the watts:
+**New in this build: WSJT-X frequency reverting.** Change frequency in WSJT-X, especially on slices that are not the TX slice, including band changes. WSJT-X should stay on the new frequency. If it still reverts, tick **Capture TCI/API traffic**, repeat it, and send the log (Log window, **Folder** button).
+
+**#4 TX level.** The **Format** box under TX Audio picks how audio is sent to the radio. Into a dummy load, send the same steady tone at the same SmartSDR level meter reading three ways and note the watts:
 
 1. DAX
 2. SliceTCI, Format = Float stereo (normal)
