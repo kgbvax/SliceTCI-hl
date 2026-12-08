@@ -64,7 +64,10 @@ func runTone(t *testing.T, port int, delay time.Duration) (silentFrac float64, u
 		<-radio.txPackets
 	}
 	end := time.After(3 * time.Second)
-	frames, silent := 0, 0
+	// A gap is a run of zero frames. A single zero is not one: int16 audio is
+	// exactly zero where the tone crosses zero.
+	const minGap = 4
+	frames, silent, run := 0, 0, 0
 loop:
 	for {
 		select {
@@ -72,7 +75,14 @@ loop:
 			s := vita.Stereo(p)
 			for k := 0; k+1 < len(s); k += 2 {
 				frames++
-				if s[k] == 0 && s[k+1] == 0 {
+				if s[k] != 0 || s[k+1] != 0 {
+					run = 0
+					continue
+				}
+				run++
+				if run == minGap {
+					silent += minGap
+				} else if run > minGap {
 					silent++
 				}
 			}
