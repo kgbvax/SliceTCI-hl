@@ -28,4 +28,14 @@ func TestTuneWithoutRadioReport(t *testing.T) {
 	time.Sleep(pinHold + 300*time.Millisecond)
 	radio.push("S0000ABCD|transmit rfpower=55")
 	c.expectNone(t, "vfo:0,0,14074000;", time.Second)
+
+	// A locked slice does not move, so the client is put back.
+	radio.push("S0000ABCD|slice 0 lock=1")
+	time.Sleep(200 * time.Millisecond)
+	c.send("VFO:0,0,14090000;")
+	radio.expect(t, "slice tune 0 14.090000", time.Second)
+	c.expect(t, "vfo:0,0,14090000;", time.Second)
+	time.Sleep(pinHold + 300*time.Millisecond)
+	radio.push("S0000ABCD|transmit rfpower=56")
+	c.expect(t, "vfo:0,0,7047500;", time.Second)
 }

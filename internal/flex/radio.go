@@ -32,6 +32,9 @@ type Slice struct {
 	XITFreq      int      `json:"xit_freq"`
 	ModeList     []string `json:"mode_list"`
 	SampleRate   int      `json:"sample_rate"` // DAX audio rate of this slice
+	Locked       bool     `json:"locked"`
+
+	freqReports int // times the radio has reported this slice's frequency
 }
 
 // Station is a GUI client (SmartSDR, Maestro, ...) connected to the radio.
@@ -617,7 +620,10 @@ func (r *Radio) applySlice(idx int, kv map[string]string) {
 		case "RF_frequency":
 			if f, err := strconv.ParseFloat(v, 64); err == nil {
 				s.FreqHz = int64(f*1e6 + 0.5)
+				s.freqReports++
 			}
+		case "lock":
+			s.Locked = v == "1"
 		case "mode":
 			s.Mode = v
 		case "filter_lo":
@@ -775,8 +781,38 @@ func (r *Radio) TXSliceRate() int {
 
 // ---- convenience commands ----
 
+// Tune tunes a slice. The radio can accept a tune and never report the new
+// RF_frequency (seen across bands, where only the TX slice gets "transmit
+// freq="). So an accepted tune is taken as the slice's frequency unless the
+// radio reported one meanwhile, or the slice is locked. Without this the old
+// frequency is pushed back to TCI clients.
 func (r *Radio) Tune(slice int, hz int64, cb ReplyFunc) {
-	r.Command(fmt.Sprintf("slice tune %d %.6f", slice, float64(hz)/1e6), cb)
+	r.mu.Lock()
+	reports := 0
+	if s := r.slices[slice]; s != nil {
+		reports = s.freqReports
+	}
+	r.mu.Unlock()
+	r.Command(fmt.Sprintf("slice tune %d %.6f", slice, float64(hz)/1e6), func(code uint32, msg string) {
+		if code == 0 && r.assumeFreq(slice, reports, hz) {
+			r.notify()
+		}
+		if cb != nil {
+			cb(code, msg)
+		}
+	})
+}
+
+// assumeFreq records an accepted tune and reports whether it changed anything.
+func (r *Radio) assumeFreq(slice, reports int, hz int64) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s := r.slices[slice]
+	if s == nil || s.Locked || s.freqReports != reports || s.FreqHz == hz {
+		return false
+	}
+	s.FreqHz = hz
+	return true
 }
 func (r *Radio) SetMode(slice int, mode string, cb ReplyFunc) {
 	r.Command(fmt.Sprintf("slice set %d mode=%s", slice, mode), cb)
