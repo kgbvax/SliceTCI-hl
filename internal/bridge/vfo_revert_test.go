@@ -19,6 +19,7 @@ func TestTuneWithoutRadioReport(t *testing.T) {
 	radio.push("S0000ABCD|slice 0 tx=0")
 	time.Sleep(200 * time.Millisecond)
 
+	radio.quietTune.Store(true) // accept the tune, report nothing
 	c.send("VFO:0,0,7047500;")
 	radio.expect(t, "slice tune 0 7.047500", time.Second)
 	c.expect(t, "vfo:0,0,7047500;", time.Second)
