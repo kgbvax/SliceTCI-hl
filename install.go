@@ -19,7 +19,7 @@ const exeName = "SliceTCI.exe"
 // Windows. Settings and logs stay in %APPDATA%\SliceTCI.
 func installDir() string {
 	if runtime.GOOS != "windows" {
-		return config.Dir()
+		return config.BaseDir()
 	}
 	for _, v := range []string{"ProgramW6432", "ProgramFiles"} {
 		if d := os.Getenv(v); d != "" {
@@ -32,7 +32,7 @@ func installDir() string {
 func installedExe() string { return filepath.Join(installDir(), exeName) }
 
 // legacyExe is where Install put SliceTCI up to 0.6.2, next to the settings.
-func legacyExe() string { return filepath.Join(config.Dir(), exeName) }
+func legacyExe() string { return filepath.Join(config.BaseDir(), exeName) }
 
 // placeExe puts src at dst like installTo. If dst's folder needs
 // administrator rights (Program Files), it runs installTo in an elevated

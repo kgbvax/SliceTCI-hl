@@ -118,6 +118,7 @@ input[type=number] { width: 72px; }
   <div class="txhead"><b>TX Audio</b><span id="txState" class="dim">Idle</span></div>
   <div class="slider"><span class="dim">Gain</span><input id="txGain" type="range" min="-40" max="20" step="1"><span id="txGainVal" style="width:46px;text-align:right"></span></div>
   <div class="lvl"><div id="txLvl"></div></div>
+  <div class="slider" title="Test for issue #4: how TX audio is sent to the radio"><span class="dim">Format</span><select id="txFmt" style="flex:1"><option value="0">Float stereo (normal)</option><option value="1">Int16 mono (test)</option></select></div>
 </div>
 
 <div class="list" id="list"></div>
@@ -191,6 +192,7 @@ input[type=number] { width: 72px; }
         <button class="btn light" id="btnShortcut" style="flex:1">Desktop shortcut</button>
         <button class="btn light" id="btnUpdate" style="flex:1">Check for updates</button>
       </div>
+      <button class="btn light" id="btnRadio2" title="Put a desktop shortcut that starts a second SliceTCI with its own settings and TCI ports (50011 up), for another radio">Second radio shortcut</button>
     </div>
     <div class="hint" id="aboutLine"></div>
   </div>
@@ -398,6 +400,7 @@ function renderWsjtx(st) {
 function renderInstall(st) {
   $("installLine").textContent = `Version ${st.version}, running from ${st.exe}`;
   $("btnInstall").style.display = st.installed ? "none" : "";
+  $("btnRadio2").style.display = st.profile ? "none" : "";
 }
 // Each action may ask a question in a native dialog and may restart SliceTCI.
 async function installAction(fn, btn) {
@@ -412,6 +415,7 @@ async function installAction(fn, btn) {
 }
 $("btnInstall").onclick = () => installAction("Install", $("btnInstall"));
 $("btnShortcut").onclick = () => installAction("CreateShortcut", $("btnShortcut"));
+$("btnRadio2").onclick = () => installAction("CreateSecondRadioShortcut", $("btnRadio2"));
 $("btnUpdate").onclick = () => installAction("CheckForUpdates", $("btnUpdate"));
 $("btnWsjtx").onclick = async () => { await installAction("CreateWSJTXShortcuts", $("btnWsjtx")); renderWsjtx(await call("GetWSJTXState")); };
 $("btnWsjtxFind").onclick = async () => { await installAction("PickWSJTX", $("btnWsjtxFind")); renderWsjtx(await call("GetWSJTXState")); };
@@ -430,6 +434,7 @@ function renderTX(s) {
     $("txGain").value = s.config.tx_gain_db;
     $("txGainVal").textContent = fmtDb(s.config.tx_gain_db);
   }
+  if (document.activeElement !== $("txFmt")) $("txFmt").value = s.config.tx_int16 ? "1" : "0";
   $("txLvl").style.width = pct(s.tx_level) + "%";
   const st = $("txState");
   st.textContent = s.tx_owner || "Idle";
@@ -450,6 +455,26 @@ $("txGain").onchange = () => {
   call("SetTXGain", +$("txGain").value);
   $("txGain").blur();
 };
+$("txFmt").onchange = () => { call("SetTXInt16", $("txFmt").value === "1"); $("txFmt").blur(); };
+
+// Mouse wheel over a slider moves it 1 dB per notch.
+function wheelSlider(el) {
+  let acc = 0, done = null;
+  el.addEventListener("wheel", e => {
+    e.preventDefault();
+    acc += e.deltaY;
+    if (Math.abs(acc) < 40) return; // touchpads send many small steps
+    const v = +el.value + (acc < 0 ? 1 : -1);
+    acc = 0;
+    el.value = Math.min(+el.max, Math.max(+el.min, v));
+    el.dispatchEvent(new Event("input"));
+    clearTimeout(done);
+    done = setTimeout(() => el.dispatchEvent(new Event("change")), 300);
+  }, { passive: false });
+}
+wheelSlider($("txGain"));
+wheelSlider($("eGain"));
+
 $("setSave").onclick = async () => {
   try {
     await call("SetOptions", {

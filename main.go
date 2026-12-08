@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v2"
@@ -19,7 +20,7 @@ import (
 //go:embed all:frontend/dist
 var assets embed.FS
 
-const version = "0.6.6"
+const version = "0.6.9"
 
 // waitPIDFlag is passed to a restarted SliceTCI (after install or update) so
 // it waits for the previous instance to exit before starting.
@@ -36,6 +37,12 @@ func main() {
 			}
 		}
 	}
+	config.SetProfile(config.ProfileFromArgs(os.Args[1:]))
+	title, instance := "SliceTCI "+version, "va3mw-slicetci-1"
+	if p := config.Profile(); p != "" {
+		title += " - " + p
+		instance += "-" + strings.ToLower(p)
+	}
 	cfg := config.Load()
 	l := logx.New(filepath.Join(config.Dir(), "logs"))
 	l.SetTraffic(cfg.Get().LogTraffic)
@@ -43,7 +50,7 @@ func main() {
 
 	app := NewApp(l, cfg)
 	err := wails.Run(&options.App{
-		Title:     "SliceTCI " + version,
+		Title:     title,
 		Width:     330,
 		Height:    820,
 		MinWidth:  300,
@@ -59,7 +66,7 @@ func main() {
 		OnShutdown:       app.shutdown,
 		Bind:             []interface{}{app},
 		SingleInstanceLock: &options.SingleInstanceLock{
-			UniqueId: "va3mw-slicetci-1",
+			UniqueId: instance,
 		},
 		Windows: &windows.Options{},
 	})

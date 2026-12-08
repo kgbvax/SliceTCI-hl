@@ -97,6 +97,7 @@ type Config struct {
 	ChannelCount int         `json:"channel_count"`
 	Channels     []Channel   `json:"channels"`
 	TXGainDB     int         `json:"tx_gain_db"` // TX audio trim
+	TXInt16      bool        `json:"tx_int16"`   // send TX audio as int16 mono, not float32 stereo (issue #4 test)
 	AutoConnect  bool        `json:"auto_connect"`
 	Window       *WindowRect `json:"window,omitempty"`     // last window position; nil = centred
 	WSJTXPath    string      `json:"wsjtx_path,omitempty"` // wsjtx.exe for the desktop shortcuts
@@ -162,7 +163,11 @@ func (c Config) ValidateChannels() error {
 }
 
 func DefaultChannel(i int) Channel {
-	return Channel{Slice: string(rune('A' + i)), Port: 50001 + i, DAX: i + 1}
+	port := 50001
+	if profile != "" {
+		port = profilePortBase
+	}
+	return Channel{Slice: string(rune('A' + i)), Port: port + i, DAX: i + 1}
 }
 
 func (c *Config) normalize() {
@@ -194,6 +199,14 @@ type Store struct {
 }
 
 func Dir() string {
+	if profile != "" {
+		return filepath.Join(BaseDir(), "profiles", profile)
+	}
+	return BaseDir()
+}
+
+// BaseDir is the normal copy's settings folder, whatever the profile.
+func BaseDir() string {
 	base, err := os.UserConfigDir()
 	if err != nil {
 		base = "."
@@ -226,7 +239,7 @@ func migrateLegacyDir(dir string) {
 }
 
 func Load() *Store {
-	migrateLegacyDir(Dir())
+	migrateLegacyDir(BaseDir())
 	return LoadFrom(filepath.Join(Dir(), "config.json"))
 }
 

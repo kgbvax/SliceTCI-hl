@@ -212,6 +212,19 @@ func (a *App) SetTXGain(db int) error {
 	return nil
 }
 
+// SetTXInt16 chooses the DAX TX packet format (issue #4 test).
+func (a *App) SetTXInt16(on bool) error {
+	if err := a.save(func(c *config.Config) { c.TXInt16 = on }); err != nil {
+		return err
+	}
+	name := "float32 stereo"
+	if on {
+		name = "int16 mono"
+	}
+	a.log.Log(logx.Info, "app", "TX audio format: %s", name)
+	return nil
+}
+
 func (a *App) SetOptions(o config.Options) error {
 	o.ProtocolName = strings.TrimSpace(o.ProtocolName)
 	if err := o.Validate(); err != nil {

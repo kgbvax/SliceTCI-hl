@@ -116,6 +116,8 @@ type directTX struct {
 	r  *flex.Radio
 	lg *logx.Source
 
+	int16Mode func() bool // nil or false: float32 stereo
+
 	mu    sync.Mutex
 	id    uint32
 	epoch uint64
@@ -169,6 +171,7 @@ func (d *directTX) start(pull func([]float32)) stopper {
 			count   uint8
 			packets int
 			warned  bool
+			format  string // last format logged
 		)
 		began := time.Now()
 		for {
@@ -183,13 +186,26 @@ func (d *directTX) start(pull func([]float32)) stopper {
 					continue
 				}
 			}
-			if r := d.r.TXSliceRate(); r != rate || rs == nil {
+			int16TX := d.int16Mode != nil && d.int16Mode()
+			r := d.r.TXSliceRate()
+			if int16TX {
+				r = 24000 // the reduced-bandwidth format is always 24 kHz
+			}
+			if r != rate || rs == nil {
 				rate, rs, pending = r, audio.NewResampler(audio.Rate, r, 2), nil
 				start, sent = time.Now(), 0
 			}
 			class := vita.FloatClassForRate(rate)
 			if class == 0 {
 				continue
+			}
+			name := "float32 stereo"
+			if int16TX {
+				name = "int16 mono"
+			}
+			if name != format {
+				format = name
+				d.lg.Info("DAX TX format: %s, %d Hz", name, rate)
 			}
 			due := int(time.Since(start).Seconds()*float64(rate)) - sent
 			if due > rate/10 { // fell behind (e.g. a stall): resync instead of bursting
@@ -214,7 +230,13 @@ func (d *directTX) start(pull func([]float32)) stopper {
 					}
 					continue
 				}
-				if err := d.r.SendVITA(vita.BuildAudio(id, count, class, pkt)); err != nil {
+				var out []byte
+				if int16TX {
+					out = vita.BuildAudioInt16(id, count, pkt)
+				} else {
+					out = vita.BuildAudio(id, count, class, pkt)
+				}
+				if err := d.r.SendVITA(out); err != nil {
 					d.lg.Error("DAX TX send failed: %v", err)
 				}
 				count++

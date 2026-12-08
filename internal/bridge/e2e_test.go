@@ -669,6 +669,34 @@ loop:
 	if okVals < pkts/2 {
 		t.Errorf("only %d of %d TX packets carried the client's audio", okVals, pkts)
 	}
+
+	// Switching to int16 mono applies while still keyed.
+	b.cfg.Update(func(c *config.Config) { c.TXInt16 = true })
+	stop = time.After(2 * time.Second)
+	for good = 0; good < 20; {
+		select {
+		case h := <-c.chrono:
+			buf := make([]float32, h.Length)
+			for i := range buf {
+				buf[i] = 0.1
+			}
+			h.Type = tci.StreamTXAudio
+			c.conn.WriteMessage(websocket.BinaryMessage, tci.Encode(h, buf))
+		case p := <-radio.txPackets:
+			if p.PacketClass != vita.ClassInt16_24k {
+				continue // sent before the switch
+			}
+			s := vita.Stereo(p)
+			if len(s) != vita.TXFrames*2 {
+				t.Fatalf("int16 TX packet has %d samples", len(s))
+			}
+			if v := s[len(s)-1]; v > 0.09 && v < 0.11 {
+				good++
+			}
+		case <-stop:
+			t.Fatalf("only %d good int16 TX packets", good)
+		}
+	}
 	c.send("TRX:0,false;")
 	radio.expect(t, "xmit 0", time.Second)
 }

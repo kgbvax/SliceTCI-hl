@@ -154,3 +154,25 @@ func BuildAudio(streamID uint32, count uint8, class uint16, stereo []float32) []
 	}
 	return b
 }
+
+// BuildAudioInt16 encodes one reduced-bandwidth DAX TX packet: big-endian
+// int16 mono at 24 kHz, one sample per frame of the interleaved stereo input.
+func BuildAudioInt16(streamID uint32, count uint8, stereo []float32) []byte {
+	frames := len(stereo) / 2
+	words := 7 + (frames+1)/2
+	b := make([]byte, words*4)
+	be := binary.BigEndian
+	h := uint32(TypeIFDataWithStream)<<28 | 1<<27 | // class id present, no trailer
+		3<<22 | 1<<20 | // TSI other, TSF sample count
+		uint32(count&0x0F)<<16 | uint32(words)
+	be.PutUint32(b[0:], h)
+	be.PutUint32(b[4:], streamID)
+	be.PutUint32(b[8:], FlexOUI)
+	be.PutUint32(b[12:], uint32(FlexInfoClass)<<16|uint32(ClassInt16_24k))
+	for i := 0; i < frames; i++ {
+		v := (stereo[2*i] + stereo[2*i+1]) / 2
+		v = max(-1, min(1, v))
+		be.PutUint16(b[28+i*2:], uint16(int16(math.Round(float64(v)*32767))))
+	}
+	return b
+}

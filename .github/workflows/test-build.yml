@@ -1,0 +1,28 @@
+# Builds a test exe from test/* branches and publishes it as a pre-release.
+# The in-app updater only reads full releases, so users are not offered it.
+name: test-build
+on:
+  push:
+    branches: ["test/**"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - run: go run github.com/wailsapp/wails/v2/cmd/wails@v2.16.0 build -skipbindings
+      - name: Publish pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go)
+          tag="v$v-test$GITHUB_RUN_NUMBER"
+          cp build/bin/SliceTCI.exe "SliceTCI-$v-test.exe"
+          gh release create "$tag" "SliceTCI-$v-test.exe" --prerelease --target "$GITHUB_SHA" \
+            --title "SliceTCI $v test build" --notes-file TEST-NOTES.md

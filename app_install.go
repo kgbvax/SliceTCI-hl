@@ -19,12 +19,13 @@ type InstallState struct {
 	Exe         string `json:"exe"`
 	InstallPath string `json:"install_path"`
 	Installed   bool   `json:"installed"` // running from InstallPath
+	Profile     string `json:"profile"`   // "" for the normal copy
 }
 
 func (a *App) GetInstallState() InstallState {
 	exe, _ := os.Executable()
 	dst := installedExe()
-	return InstallState{Version: version, Exe: exe, InstallPath: dst, Installed: samePath(exe, dst)}
+	return InstallState{Version: version, Exe: exe, InstallPath: dst, Installed: samePath(exe, dst), Profile: config.Profile()}
 }
 
 // ask shows a Yes/No question and reports whether the operator chose Yes.
@@ -76,6 +77,22 @@ func (a *App) CreateShortcut() (string, error) {
 		return "", err
 	}
 	a.log.Log(logx.Info, "app", "desktop shortcut created: %s", p)
+	return "Shortcut created: " + p, nil
+}
+
+// CreateSecondRadioShortcut puts a desktop shortcut that starts a second
+// SliceTCI with its own settings, for another radio.
+func (a *App) CreateSecondRadioShortcut() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	p, err := makeDesktopShortcut("SliceTCI Radio2", exe, "-profile=Radio2", "SliceTCI for a second radio")
+	if err != nil {
+		a.log.Log(logx.Warn, "app", "second radio shortcut failed: %v", err)
+		return "", err
+	}
+	a.log.Log(logx.Info, "app", "second radio shortcut created: %s", p)
 	return "Shortcut created: " + p, nil
 }
 
@@ -135,7 +152,11 @@ func (a *App) startupChecks() {
 // restartAs starts exe and closes this instance. The new process waits for
 // this one to exit, since it holds the single-instance lock and TCI ports.
 func (a *App) restartAs(exe string) error {
-	cmd := exec.Command(exe, waitPIDFlag, strconv.Itoa(os.Getpid()))
+	args := []string{waitPIDFlag, strconv.Itoa(os.Getpid())}
+	if p := config.Profile(); p != "" {
+		args = append(args, "-profile="+p)
+	}
+	cmd := exec.Command(exe, args...)
 	cmd.Dir = filepath.Dir(exe)
 	if err := cmd.Start(); err != nil {
 		a.log.Log(logx.Error, "app", "could not start %s: %v", exe, err)

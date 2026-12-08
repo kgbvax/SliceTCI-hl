@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/va3mw/SliceTCI/internal/config"
 )
 
 // WSJT-X desktop shortcuts: one per SliceTCI channel, each starting WSJT-X
@@ -13,8 +15,21 @@ import (
 
 const wsjtxExe = "wsjtx.exe"
 
-func wsjtxRigName(slice string) string      { return "Slice" + slice + "-TCI" }
-func wsjtxShortcutName(slice string) string { return "WSJT-X " + slice + " TCI" }
+// A named profile goes into both names, so a second radio's copies stay
+// separate from the first's.
+func wsjtxRigName(slice string) string {
+	if p := config.Profile(); p != "" {
+		return "Slice" + slice + "-" + p + "-TCI"
+	}
+	return "Slice" + slice + "-TCI"
+}
+
+func wsjtxShortcutName(slice string) string {
+	if p := config.Profile(); p != "" {
+		return "WSJT-X " + slice + " " + p + " TCI"
+	}
+	return "WSJT-X " + slice + " TCI"
+}
 
 // wsjtxIniPath is the settings file of the WSJT-X copy started with
 // --rig-name=rig ("" is the main copy).

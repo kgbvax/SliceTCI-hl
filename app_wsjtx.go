@@ -82,7 +82,7 @@ func (a *App) CreateWSJTXShortcuts() (string, error) {
 	}
 	lad := os.Getenv("LOCALAPPDATA")
 	c := a.cfg.Get()
-	var made, prepared, kept, warn []string
+	var made, names, prepared, kept, warn []string
 	for i := 0; i < c.ChannelCount; i++ {
 		ch := c.Channels[i]
 		rig, port := wsjtxRigName(ch.Slice), strconv.Itoa(ch.Port)
@@ -92,6 +92,7 @@ func (a *App) CreateWSJTXShortcuts() (string, error) {
 			return "", fmt.Errorf("could not create the shortcut for Slice %s: %w", ch.Slice, err)
 		}
 		made = append(made, ch.Slice)
+		names = append(names, wsjtxShortcutName(ch.Slice))
 		if lad == "" {
 			continue
 		}
@@ -118,7 +119,7 @@ func (a *App) CreateWSJTXShortcuts() (string, error) {
 		strings.Join(made, ", "), exe, prepared)
 
 	var b strings.Builder
-	fmt.Fprintf(&b, "Desktop shortcuts created: %s.\n\nThey start %s\n", list("WSJT-X ", " TCI", made), exe)
+	fmt.Fprintf(&b, "Desktop shortcuts created: %s.\n\nThey start %s\n", strings.Join(names, ", "), exe)
 	if len(prepared) > 0 {
 		fmt.Fprintf(&b, "\nSet up for TCI (rig, port, TCI audio, PTT CAT), copying your callsign and other settings from your main WSJT-X: Slice %s.\n", strings.Join(prepared, ", "))
 	}
@@ -130,12 +131,4 @@ func (a *App) CreateWSJTXShortcuts() (string, error) {
 	}
 	runtime.MessageDialog(a.ctx, runtime.MessageDialogOptions{Type: runtime.InfoDialog, Title: "WSJT-X shortcuts", Message: b.String()})
 	return fmt.Sprintf("%d WSJT-X shortcut(s) on the desktop", len(made)), nil
-}
-
-func list(pre, post string, xs []string) string {
-	out := make([]string, len(xs))
-	for i, x := range xs {
-		out[i] = pre + x + post
-	}
-	return strings.Join(out, ", ")
 }
