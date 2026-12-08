@@ -3,7 +3,7 @@
 name: test-build
 on:
   push:
-    branches: ["test/**"]
+    branches: ["test/**", "fix/**"] # fix/** only tests and builds
 permissions:
   contents: write
 jobs:
@@ -17,6 +17,7 @@ jobs:
       - run: go test ./...
       - run: go run github.com/wailsapp/wails/v2/cmd/wails@v2.16.0 build -skipbindings
       - name: Publish pre-release
+        if: startsWith(github.ref, 'refs/heads/test/')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
