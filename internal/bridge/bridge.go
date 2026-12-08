@@ -85,7 +85,7 @@ func New(l *logx.Logger, cfg *config.Store, onUI func()) *Bridge {
 	b.radio.OnSpot = b.onSpotEvent
 	b.dtx = newDirectTX(b.radio, l.Src("dax-tx"))
 	b.dtx.int16Mode = func() (on bool) {
-		cfg.Read(func(c *config.Config) { on = c.TXInt16 })
+		cfg.Read(func(c *config.Config) { on = !c.TXFloat })
 		return on
 	}
 	b.newRender = b.dtx.start

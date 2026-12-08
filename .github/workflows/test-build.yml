@@ -26,4 +26,5 @@ jobs:
           tag="v$v-test$GITHUB_RUN_NUMBER"
           cp build/bin/SliceTCI.exe "SliceTCI-$v-test.exe"
           gh release create "$tag" "SliceTCI-$v-test.exe" --prerelease --target "$GITHUB_SHA" \
-            --title "SliceTCI $v test build" --notes-file TEST-NOTES.md
+            --title "SliceTCI $v test build" \
+            --notes "Test build, not a normal release. Quit your normal SliceTCI, then run this exe directly."

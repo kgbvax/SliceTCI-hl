@@ -118,7 +118,7 @@ input[type=number] { width: 72px; }
   <div class="txhead"><b>TX Audio</b><span id="txState" class="dim">Idle</span></div>
   <div class="slider"><span class="dim">Gain</span><input id="txGain" type="range" min="-40" max="20" step="1"><span id="txGainVal" style="width:46px;text-align:right"></span></div>
   <div class="lvl"><div id="txLvl"></div></div>
-  <div class="slider" title="Test for issue #4: how TX audio is sent to the radio"><span class="dim">Format</span><select id="txFmt" style="flex:1"><option value="0">Float stereo (normal)</option><option value="1">Int16 mono (test)</option></select></div>
+  <div class="slider" title="How TX audio is sent to the radio. Int16 mono gives the same RF output as DAX."><span class="dim">Format</span><select id="txFmt" style="flex:1"><option value="0">Int16 mono (normal)</option><option value="1">Float stereo (about 3 dB lower)</option></select></div>
 </div>
 
 <div class="list" id="list"></div>
@@ -434,7 +434,7 @@ function renderTX(s) {
     $("txGain").value = s.config.tx_gain_db;
     $("txGainVal").textContent = fmtDb(s.config.tx_gain_db);
   }
-  if (document.activeElement !== $("txFmt")) $("txFmt").value = s.config.tx_int16 ? "1" : "0";
+  if (document.activeElement !== $("txFmt")) $("txFmt").value = s.config.tx_float ? "1" : "0";
   $("txLvl").style.width = pct(s.tx_level) + "%";
   const st = $("txState");
   st.textContent = s.tx_owner || "Idle";
@@ -455,7 +455,7 @@ $("txGain").onchange = () => {
   call("SetTXGain", +$("txGain").value);
   $("txGain").blur();
 };
-$("txFmt").onchange = () => { call("SetTXInt16", $("txFmt").value === "1"); $("txFmt").blur(); };
+$("txFmt").onchange = () => { call("SetTXFloat", $("txFmt").value === "1"); $("txFmt").blur(); };
 
 // Mouse wheel over a slider moves it 1 dB per notch.
 function wheelSlider(el) {

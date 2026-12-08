@@ -97,7 +97,7 @@ type Config struct {
 	ChannelCount int         `json:"channel_count"`
 	Channels     []Channel   `json:"channels"`
 	TXGainDB     int         `json:"tx_gain_db"` // TX audio trim
-	TXInt16      bool        `json:"tx_int16"`   // send TX audio as int16 mono, not float32 stereo (issue #4 test)
+	TXFloat      bool        `json:"tx_float"`   // send TX audio as float32 stereo, not int16 mono (the DAX level)
 	AutoConnect  bool        `json:"auto_connect"`
 	Window       *WindowRect `json:"window,omitempty"`     // last window position; nil = centred
 	WSJTXPath    string      `json:"wsjtx_path,omitempty"` // wsjtx.exe for the desktop shortcuts

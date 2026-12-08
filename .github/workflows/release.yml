@@ -1,0 +1,27 @@
+# Tests, builds and publishes a full release from a release/* branch. The
+# in-app updater offers it to users.
+name: release
+on:
+  push:
+    branches: ["release/**"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go test ./...
+      - run: go run github.com/wailsapp/wails/v2/cmd/wails@v2.16.0 build -skipbindings
+      - name: Publish release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go)
+          cp build/bin/SliceTCI.exe "SliceTCI-$v.exe"
+          gh release create "v$v" "SliceTCI-$v.exe" --latest --target "$GITHUB_SHA" \
+            --title "SliceTCI $v" --notes-file RELEASE-NOTES.md

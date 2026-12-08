@@ -116,7 +116,7 @@ type directTX struct {
 	r  *flex.Radio
 	lg *logx.Source
 
-	int16Mode func() bool // nil or false: float32 stereo
+	int16Mode func() bool // true: int16 mono; nil or false: float32 stereo
 
 	mu    sync.Mutex
 	id    uint32

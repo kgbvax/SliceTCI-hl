@@ -647,7 +647,7 @@ loop:
 			h.Type = tci.StreamTXAudio
 			c.conn.WriteMessage(websocket.BinaryMessage, tci.Encode(h, buf))
 		case p := <-radio.txPackets:
-			if p.StreamID != fakeTXStream || p.PacketClass != vita.ClassFloat24k || p.OUI != vita.FlexOUI {
+			if p.StreamID != fakeTXStream || p.PacketClass != vita.ClassInt16_24k || p.OUI != vita.FlexOUI {
 				t.Fatalf("bad TX packet %+v", p)
 			}
 			s := vita.Stereo(p)
@@ -670,8 +670,8 @@ loop:
 		t.Errorf("only %d of %d TX packets carried the client's audio", okVals, pkts)
 	}
 
-	// Switching to int16 mono applies while still keyed.
-	b.cfg.Update(func(c *config.Config) { c.TXInt16 = true })
+	// Switching to float stereo applies while still keyed.
+	b.cfg.Update(func(c *config.Config) { c.TXFloat = true })
 	stop = time.After(2 * time.Second)
 	for good = 0; good < 20; {
 		select {
@@ -683,18 +683,18 @@ loop:
 			h.Type = tci.StreamTXAudio
 			c.conn.WriteMessage(websocket.BinaryMessage, tci.Encode(h, buf))
 		case p := <-radio.txPackets:
-			if p.PacketClass != vita.ClassInt16_24k {
+			if p.PacketClass != vita.ClassFloat24k {
 				continue // sent before the switch
 			}
 			s := vita.Stereo(p)
 			if len(s) != vita.TXFrames*2 {
-				t.Fatalf("int16 TX packet has %d samples", len(s))
+				t.Fatalf("float TX packet has %d samples", len(s))
 			}
 			if v := s[len(s)-1]; v > 0.09 && v < 0.11 {
 				good++
 			}
 		case <-stop:
-			t.Fatalf("only %d good int16 TX packets", good)
+			t.Fatalf("only %d good float TX packets", good)
 		}
 	}
 	c.send("TRX:0,false;")
