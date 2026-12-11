@@ -146,9 +146,62 @@ func (b *Bridge) Connect(serial, ip string) error {
 		return errors.New("no radio selected")
 	}
 	b.saveConfig(func(c *config.Config) { c.RadioSerial, c.RadioIP, c.AutoConnect = serial, ip, true })
+	b.radio.SetHeadless(b.headlessConfig())
 	b.radio.Connect(ip, model, b.cfg.Get().Station)
 	b.notifyUI()
 	return nil
+}
+
+// headlessConfig builds the radio's headless settings from the config.
+func (b *Bridge) headlessConfig() flex.Headless {
+	c := b.cfg.Get()
+	return flex.Headless{
+		Enabled:  c.Headless,
+		Station:  c.HeadlessStation,
+		ClientID: c.HeadlessClientID,
+		Profile:  c.HeadlessProfile,
+		FreqHz:   c.HeadlessFreqHz,
+		WantSlices: func() []string {
+			c := b.cfg.Get()
+			var letters []string
+			for i := 0; i < c.ChannelCount; i++ {
+				letters = append(letters, c.Channels[i].Slice)
+			}
+			return letters
+		},
+		OnClientID: func(id string) {
+			// Called on the radio's reader: save on another goroutine.
+			go b.saveConfig(func(c *config.Config) { c.HeadlessClientID = id })
+		},
+	}
+}
+
+// SetHeadless turns headless mode on or off. A connection cannot change its
+// client type, so a connected radio is reconnected.
+func (b *Bridge) SetHeadless(on bool) error {
+	if b.cfg.Get().Headless == on {
+		return nil
+	}
+	b.releaseAll("station changed")
+	b.saveConfig(func(c *config.Config) { c.Headless = on })
+	if on {
+		b.lg.Info("headless mode on: SliceTCI is its own station, SmartSDR is not needed")
+	} else {
+		b.lg.Info("headless mode off: SliceTCI binds to a SmartSDR station")
+	}
+	return b.reconnect()
+}
+
+// reconnect starts a new radio session with the current settings, if a
+// radio is selected and the user has not disconnected.
+func (b *Bridge) reconnect() error {
+	c := b.cfg.Get()
+	if !c.AutoConnect || (c.RadioSerial == "" && c.RadioIP == "") {
+		b.radio.SetHeadless(b.headlessConfig())
+		b.notifyUI()
+		return nil
+	}
+	return b.Connect(c.RadioSerial, c.RadioIP)
 }
 
 // saveConfig applies f to the settings and logs a failed save. The change
@@ -166,9 +219,17 @@ func (b *Bridge) Disconnect() {
 	b.notifyUI()
 }
 
+// SelectStation binds to a SmartSDR station. In headless mode it turns
+// headless off first, which reconnects.
 func (b *Bridge) SelectStation(name string) {
 	b.releaseAll("station changed")
 	b.saveConfig(func(c *config.Config) { c.Station = name })
+	if b.cfg.Get().Headless {
+		if err := b.SetHeadless(false); err != nil {
+			b.lg.Error("%v", err)
+		}
+		return
+	}
 	b.radio.SetStation(name)
 }
 
@@ -198,6 +259,7 @@ func (b *Bridge) ApplyChannels() {
 		}
 	}
 	b.chMu.Unlock()
+	b.radio.EnsureSlices() // headless: open the slices new channels use
 	snap := b.radio.Snapshot()
 	for _, ch := range started {
 		ch.sync(&snap)

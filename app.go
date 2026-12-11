@@ -100,6 +100,10 @@ func (a *App) Disconnect() { a.bridge.Disconnect() }
 
 func (a *App) SelectStation(name string) { a.bridge.SelectStation(name) }
 
+// SetHeadless makes SliceTCI its own station (on) or binds it to a SmartSDR
+// station (off).
+func (a *App) SetHeadless(on bool) error { return a.bridge.SetHeadless(on) }
+
 func (a *App) UpdateChannel(i int, ch config.Channel) error {
 	if i < 0 || i >= config.MaxChannels {
 		return fmt.Errorf("bad channel %d", i)

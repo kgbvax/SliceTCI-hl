@@ -236,6 +236,9 @@ function toast(msg) {
   const t = $("toast"); t.textContent = msg; t.style.display = "block";
   clearTimeout(toast.h); toast.h = setTimeout(() => t.style.display = "none", 6000);
 }
+// Station list value for headless mode, chosen to differ from any station name.
+const HEADLESS = "::headless::";
+
 async function call(fn, ...args) {
   try { return await api()[fn](...args); } catch (e) { toast(String(e)); throw e; }
 }
@@ -268,9 +271,11 @@ function renderHeader(s) {
     const list = r.stations || [];
     const items = [["", list.length === 1 ? `${list[0].name} (auto)` : "Auto (only station)"]].concat(list.map(x => [x.name, x.name]));
     if (c.station && !list.some(x => x.name === c.station)) items.push([c.station, c.station + " (not connected)"]);
-    setOptions(st, items, c.station);
+    items.push([HEADLESS, `${c.headless_station} (own station, no SmartSDR)`]);
+    setOptions(st, items, c.headless ? HEADLESS : c.station);
     const b = list.find(x => x.name === r.bound_station);
-    st.title = b ? `${b.program}: ${b.client_id}` : "";
+    st.title = c.headless ? "SliceTCI is its own GUI station and opens its own slices. SmartSDR is not needed."
+      : (b ? `${b.program}: ${b.client_id}` : "");
   }
 }
 
@@ -542,7 +547,7 @@ document.addEventListener("keydown", e => {
 });
 
 // ---------- main buttons ----------
-$("stationSel").onchange = e => call("SelectStation", e.target.value);
+$("stationSel").onchange = e => e.target.value === HEADLESS ? call("SetHeadless", true) : call("SelectStation", e.target.value);
 $("btnAdd").onclick = async () => {
   await call("AddChannel").catch(() => {});
   onStatus(await call("GetStatus")); selected = status.config.channel_count - 1; renderList(status);

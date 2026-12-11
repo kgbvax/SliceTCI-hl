@@ -42,6 +42,14 @@ type fakeRadio struct {
 	// quietTune makes "slice tune" succeed without a status echo, as when
 	// a band change in SmartSDR retunes the slice straight after.
 	quietTune atomic.Bool
+
+	// Headless (GUI client) support. gui is set by "client gui". rejectID
+	// makes "client gui <id>" fail, as for an id the radio does not accept.
+	// profileSlice makes "profile global load" open Slice A for us.
+	gui          atomic.Bool
+	rejectID     atomic.Bool
+	profileSlice atomic.Bool
+	nextSlice    int // index of the next slice "slice create" opens
 }
 
 const (
@@ -164,9 +172,31 @@ func (f *fakeRadio) serve() {
 		case strings.HasPrefix(cmd, "spot remove "):
 			send("R" + seq + "|0|")
 			send("S0000ABCD|spot " + strings.TrimPrefix(cmd, "spot remove ") + " removed")
+		case cmd == "client gui" || strings.HasPrefix(cmd, "client gui "):
+			if cmd != "client gui" && f.rejectID.Load() {
+				send("R" + seq + "|50000016|bad client id")
+				break
+			}
+			f.gui.Store(true)
+			send("R" + seq + "|0|NEW-UUID-1")
+		case strings.HasPrefix(cmd, "slice create "):
+			if f.nextSlice == 0 {
+				f.nextSlice = 1
+			}
+			idx := f.nextSlice
+			f.nextSlice++
+			// Reply first, then the status: the order that would tempt a
+			// second create.
+			send(fmt.Sprintf("R%s|0|%d", seq, idx))
+			send(fmt.Sprintf("S0000ABCD|slice %d in_use=1 sample_rate=24000 RF_frequency=14.074000 client_handle=0x0000ABCD index_letter=%c mode=DIGU filter_lo=100 filter_hi=2900 dax=0 tx=0 mode_list=LSB,USB,AM,CW,DIGL,DIGU,SAM,FM,NFM,DFM,RTTY", idx, 'A'+idx-1))
+		case strings.HasPrefix(cmd, "profile global load "):
+			send("R" + seq + "|0|")
+			if f.profileSlice.Load() {
+				send("S0000ABCD|slice 5 in_use=1 sample_rate=24000 RF_frequency=7.074000 client_handle=0x0000ABCD index_letter=A mode=DIGU filter_lo=100 filter_hi=2900 dax=0 tx=1 mode_list=LSB,USB,AM,CW,DIGL,DIGU,SAM,FM,NFM,DFM,RTTY")
+			}
 		case cmd == "info":
 			send("R" + seq + `|0|model="FLEX-6600M",chassis_serial="1234",name="RXb-VA3MW",callsign="VA3MW"`)
-		case cmd == "sub interlock all" || cmd == "client program SliceTCI":
+		case cmd == "sub interlock all" || (cmd == "client program SliceTCI" && !f.gui.Load()):
 			send("R" + seq + "|500000A3|Invalid subscription object name")
 		default:
 			send("R" + seq + "|0|")
@@ -198,6 +228,12 @@ func (f *fakeRadio) serve() {
 			send("S0000ABCD|transmit " + strings.TrimPrefix(cmd, "transmit set "))
 		case strings.HasPrefix(cmd, "slice set 0 "):
 			slice(strings.TrimPrefix(cmd, "slice set 0 "))
+		case strings.HasPrefix(cmd, "slice set "):
+			var idx int
+			if _, err := fmt.Sscan(strings.TrimPrefix(cmd, "slice set "), &idx); err == nil {
+				kv := strings.TrimPrefix(cmd, fmt.Sprintf("slice set %d ", idx))
+				send(fmt.Sprintf("S0000ABCD|slice %d %s", idx, kv))
+			}
 		}
 	}
 }

@@ -79,6 +79,7 @@ type Snapshot struct {
 	Slices       []Slice   `json:"slices"`
 	TX           TxState   `json:"tx"`
 	Interlock    Interlock `json:"interlock"`
+	Headless     bool      `json:"headless"` // we are our own GUI station
 }
 
 // TxEnabled reports whether the radio would allow transmit right now
@@ -131,7 +132,9 @@ type pendingReply struct {
 // APIPort is the radio's TCP API port (overridden only by tests).
 var APIPort = "4992"
 
-// Radio is a non-GUI client of the SmartSDR TCP API (port 4992).
+// Radio is a client of the SmartSDR TCP API (port 4992). Normally it is a
+// non-GUI client that binds to a GUI station. In headless mode (see
+// Headless) it is a GUI client itself.
 type Radio struct {
 	log      *logx.Source
 	onUpdate func()
@@ -153,6 +156,8 @@ type Radio struct {
 	myHandle    uint32
 	slices      map[int]*Slice
 	stations    map[uint32]*Station
+	hl          Headless
+	hlState     headlessState
 	tx          TxState
 	il          Interlock
 	wantStation string
@@ -212,6 +217,10 @@ func (r *Radio) Disconnect() {
 func (r *Radio) SetStation(name string) {
 	r.mu.Lock()
 	r.wantStation = name
+	if r.hl.Enabled {
+		r.mu.Unlock() // we are our own station; the bridge turns headless off first
+		return
+	}
 	r.boundHandle, r.boundName = 0, ""
 	r.mu.Unlock()
 	r.tryBind()
@@ -262,6 +271,7 @@ func (r *Radio) session(ip string, stop chan struct{}) error {
 	r.stations = map[uint32]*Station{}
 	r.tx, r.il = TxState{}, Interlock{TxAllowed: true}
 	r.boundHandle, r.boundName, r.myHandle = 0, "", 0
+	r.resetHeadlessLocked()
 	r.lastRx = time.Now()
 	r.mu.Unlock()
 
@@ -336,12 +346,20 @@ func (r *Radio) handleLine(line string) {
 		r.myHandle = uint32(h)
 		r.connected = true
 		udpPort := r.udpPort
+		headless := r.hl.Enabled
 		r.mu.Unlock()
 		atomic.AddUint64(&r.epoch, 1)
 		r.log.Info("connected, our client handle 0x%08X", h)
+		if headless {
+			r.registerGUI() // first, so the radio treats every later command as a station's
+		}
 		// Interlock status arrives with "sub tx all"; there is no interlock subscription.
 		for _, s := range []string{"sub client all", "sub slice all", "sub tx all", "sub radio all", "sub spot all"} {
-			r.Command(s, nil)
+			var cb ReplyFunc
+			if s == "sub slice all" {
+				cb = r.onSliceListComplete // slice statuses come before this reply
+			}
+			r.Command(s, cb)
 		}
 		r.Command("info", r.onInfo)
 		if udpPort != 0 {
@@ -495,6 +513,7 @@ func (r *Radio) handleStatus(body string) bool {
 			return false
 		}
 		r.applySlice(idx, ParseKV(strings.Join(fields[2:], " ")))
+		r.onSliceStatus()
 		return true
 	case "client":
 		if len(fields) < 3 {
@@ -700,7 +719,7 @@ func (r *Radio) applyClient(h uint32, state string, kv map[string]string) {
 // With no station chosen, a single GUI station is picked automatically.
 func (r *Radio) tryBind() {
 	r.mu.Lock()
-	if !r.connected || r.boundHandle != 0 {
+	if !r.connected || r.boundHandle != 0 || r.hl.Enabled {
 		r.mu.Unlock()
 		return
 	}
@@ -751,6 +770,7 @@ func (r *Radio) Snapshot() Snapshot {
 		MyHandle:     r.myHandle,
 		TX:           r.tx,
 		Interlock:    r.il,
+		Headless:     r.hl.Enabled,
 	}
 	for _, st := range r.stations {
 		if st.ClientID != "" && st.Name != "" {

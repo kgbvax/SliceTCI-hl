@@ -30,6 +30,11 @@ const (
 	MinMaxTXSeconds       = 5
 	MaxMaxTXSeconds       = 3600
 	DefaultProtocolName   = "ExpertSDR3"
+
+	DefaultHeadlessStation = "SliceTCI"
+	DefaultHeadlessFreqHz  = 14074000 // 20 m FT8
+	MinHeadlessFreqHz      = 30000
+	MaxHeadlessFreqHz      = 54000000
 )
 
 type Channel struct {
@@ -91,16 +96,25 @@ func (o Options) Validate() error {
 }
 
 type Config struct {
-	RadioIP      string      `json:"radio_ip"`     // last radio, or manual IP
-	RadioSerial  string      `json:"radio_serial"` // last radio picked from discovery
-	Station      string      `json:"station"`      // SmartSDR station name to bind to
-	ChannelCount int         `json:"channel_count"`
-	Channels     []Channel   `json:"channels"`
-	TXGainDB     int         `json:"tx_gain_db"` // TX audio trim
-	TXFloat      bool        `json:"tx_float"`   // send TX audio as float32 stereo, not int16 mono (the DAX level)
-	AutoConnect  bool        `json:"auto_connect"`
-	Window       *WindowRect `json:"window,omitempty"`     // last window position; nil = centred
-	WSJTXPath    string      `json:"wsjtx_path,omitempty"` // wsjtx.exe for the desktop shortcuts
+	RadioIP      string `json:"radio_ip"`     // last radio, or manual IP
+	RadioSerial  string `json:"radio_serial"` // last radio picked from discovery
+	Station      string `json:"station"`      // SmartSDR station name to bind to
+	ChannelCount int    `json:"channel_count"`
+
+	// Headless: SliceTCI registers as its own GUI station and creates its
+	// own slices, so no SmartSDR, Maestro or other GUI client must run.
+	Headless         bool   `json:"headless"`
+	HeadlessStation  string `json:"headless_station"`             // station name other clients see
+	HeadlessProfile  string `json:"headless_profile,omitempty"`   // global profile to load at connect
+	HeadlessClientID string `json:"headless_client_id,omitempty"` // UUID the radio gave us; reused
+	HeadlessFreqHz   int64  `json:"headless_freq_hz"`             // frequency of a slice we create
+
+	Channels    []Channel   `json:"channels"`
+	TXGainDB    int         `json:"tx_gain_db"` // TX audio trim
+	TXFloat     bool        `json:"tx_float"`   // send TX audio as float32 stereo, not int16 mono (the DAX level)
+	AutoConnect bool        `json:"auto_connect"`
+	Window      *WindowRect `json:"window,omitempty"`     // last window position; nil = centred
+	WSJTXPath   string      `json:"wsjtx_path,omitempty"` // wsjtx.exe for the desktop shortcuts
 	Options
 }
 
@@ -189,6 +203,14 @@ func (c *Config) normalize() {
 	}
 	if c.ProtocolName == "" {
 		c.ProtocolName = DefaultProtocolName
+	}
+	c.HeadlessStation = strings.TrimSpace(c.HeadlessStation)
+	if c.HeadlessStation == "" {
+		c.HeadlessStation = DefaultHeadlessStation
+	}
+	c.HeadlessProfile = strings.TrimSpace(c.HeadlessProfile)
+	if c.HeadlessFreqHz < MinHeadlessFreqHz || c.HeadlessFreqHz > MaxHeadlessFreqHz {
+		c.HeadlessFreqHz = DefaultHeadlessFreqHz
 	}
 }
 

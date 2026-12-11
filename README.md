@@ -46,9 +46,21 @@ Log4OM ──ws://127.0.0.1:50001──┘   per slice)         └── UDP  �
 
 * **One TCI port per slice.** Each channel is a port, a slice letter, a DAX channel and an RX gain. The defaults are Slice A → port 50001 → DAX 1 and Slice B → 50002 → DAX 2. Each WSJT-X or JTDX instance uses **TCI Client RX1** on its own port. A client set to RX2 also works: every receiver index on a port maps to that port's slice.
 * You can run as many channels as the radio has slices: 2, 4 or 8 depending on the model (the radio reports it; the default is 1 channel). Several clients can share a port (for example WSJT-X and a logger on the same slice), and they are kept in sync.
-* SmartSDR (or another GUI station) must be running, because it owns the slices. SmartSDR DAX is not needed. SliceTCI binds to the station you pick, so in multiFLEX "Slice A" means *that station's* Slice A.
+* Normally SmartSDR (or another GUI station) must be running, because it owns the slices. SmartSDR DAX is not needed. SliceTCI binds to the station you pick, so in multiFLEX "Slice A" means *that station's* Slice A. In headless mode (below), SmartSDR is not needed at all.
 * When a client connects, the slice's DAX channel is set to match its assignment. You can turn this off in Settings (**Set the slice's DAX channel when a client connects**).
 * **Band changes.** After a tune to another band, whether from a TCI client or a band button in SmartSDR/Maestro, the radio does not send the slice's new `RF_frequency`; it only reports `transmit freq=` (seen on an AU-520 with v4.3.16). SliceTCI applies that to the TX slice, so clients follow band changes on the transmit slice. A tune from a TCI client that the radio accepts is kept even if the radio does not report it (#7). See the open items for band changes made in SmartSDR on other slices.
+
+### Headless mode: no SmartSDR
+
+The radio ties slices to a GUI client. In headless mode, SliceTCI registers as a GUI client (a station) itself, so no SmartSDR, Maestro or other GUI program must run.
+
+To turn it on, select **SliceTCI (own station, no SmartSDR)** in the **Station** list. SliceTCI then reconnects to the radio as its own station. It opens a slice in DIGU for each channel letter that it does not have yet. WSJT-X then tunes the slice over TCI.
+
+* Headless mode takes one of the radio's GUI client places. SmartSDR or Maestro can still connect as another station to look at the band, but they do not see SliceTCI's slices as their own.
+* SliceTCI keeps the client id that the radio gives it (`headless_client_id` in `config.json`) and sends it again at the next connect.
+* These settings exist only in `config.json`: `headless_station` (the station name, default `SliceTCI`), `headless_freq_hz` (the frequency of a new slice, default 14074000) and `headless_profile`.
+* If the radio refuses to open a slice, save a global profile with the slices in SmartSDR once, and set its name in `headless_profile`. SliceTCI loads that profile at each connect, waits 2 s for its slices, and opens only the slices that are still missing.
+* Headless mode was tested against a simulated radio only. It was not yet tested on a real radio.
 
 ### Digital modes over the internet
 
